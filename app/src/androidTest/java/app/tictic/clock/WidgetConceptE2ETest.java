@@ -73,6 +73,8 @@ public final class WidgetConceptE2ETest {
     private static final int ROUTINE_ID = 93001;
     private static final int MAX_SCREENSHOT_BYTES = 2800;
     private static final int MAX_SCREENSHOT_WIDTH = 320;
+    private static final int MIN_SCREENSHOT_WIDTH = 96;
+    private static final int MIN_SCREENSHOT_QUALITY = 10;
     private static final int CALENDAR_TEST_INK = 0xff6855a5;
     private static final WidgetCase[] CASES = {
             new WidgetCase("alarm_countdown", R.layout.widget_alarm_countdown,
@@ -987,15 +989,15 @@ public final class WidgetConceptE2ETest {
                     verifyScreenshotFile(output, name);
                     return;
                 }
-                if (quality > 22) {
-                    quality -= 6;
+                if (quality > MIN_SCREENSHOT_QUALITY) {
+                    quality = Math.max(MIN_SCREENSHOT_QUALITY, quality - 6);
                     continue;
                 }
-                if (image.getWidth() <= 160) {
+                if (image.getWidth() <= MIN_SCREENSHOT_WIDTH) {
                     throw new AssertionError("Emulator screenshot cannot fit intact in a GitHub annotation: "
                             + name + " (" + bytes.length + " bytes)");
                 }
-                int width = Math.max(160, image.getWidth() * 4 / 5);
+                int width = Math.max(MIN_SCREENSHOT_WIDTH, image.getWidth() * 4 / 5);
                 int height = Math.max(1, image.getHeight() * width / image.getWidth());
                 Bitmap smaller = Bitmap.createScaledBitmap(image, width, height, true);
                 if (ownsImage) image.recycle();

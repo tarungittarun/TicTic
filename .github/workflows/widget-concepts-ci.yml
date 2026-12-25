@@ -23,7 +23,8 @@ jobs:
   contracts:
     name: Widget source contracts
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The full-source checkout for this suite intermittently exceeded 10 minutes on hosted runners.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

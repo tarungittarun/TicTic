@@ -303,6 +303,7 @@ class WidgetConceptContracts(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/widget-concepts-ci.yml").read_text(encoding="utf-8")
         self.assertIn("  push:\n    branches:\n      - arena/3caca636-tictic", workflow)
         self.assertIn("  workflow_dispatch:", workflow)
+        self.assertIn("timeout-minutes: 15", workflow)
         self.assertIn("contents: read", workflow)
         self.assertIn("id: unit", workflow)
         self.assertIn("test 2>&1 | tee /tmp/widget-unit.log", workflow)

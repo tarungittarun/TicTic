@@ -146,6 +146,21 @@ jobs:
         run: |
           set -o pipefail
           sh gradlew --no-daemon --stacktrace :app:assembleLiteDebug :app:assembleLiteDebugAndroidTest 2>&1 | tee /tmp/widget-e2e-build.log
+      - name: Record emulator runner capacity
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          {
+            printf '### Emulator runner capacity before AVD startup\n\n```text\n'
+            df -hT / "$HOME" "$SDK" 2>&1 || true
+            printf '\nInodes:\n'
+            df -i / "$HOME" "$SDK" 2>&1 || true
+            printf '\nKVM device:\n'
+            if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then ls -l /dev/kvm; else echo '/dev/kvm unavailable or not readable/writable'; fi
+            printf '\nSDK and Gradle cache sizes:\n'
+            du -sh "$SDK" "$HOME/.android" "$HOME/.gradle" 2>&1 || true
+            printf '\n```\n'
+          } | tee /tmp/widget-e2e-runner-capacity.log >> "$GITHUB_STEP_SUMMARY"
       - name: Surface emulator-test compile failures
         if: failure()
         shell: bash
@@ -172,9 +187,11 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_2
-          # Leave host CPU headroom and provide extra guest RAM to reduce emulator contention.
+          # Leave host CPU headroom and provide enough guest RAM for the widget suite.
           ram-size: 4096M
           cores: 2
+          # Bound userdata allocation so the API-34 AVD fits variable hosted-runner disk space.
+          disk-size: 6G
           disable-animations: true
           force-avd-creation: true
           emulator-boot-timeout: 900

@@ -426,6 +426,10 @@ public final class WidgetConceptE2ETest {
             }
         });
         captureFullScreenWithVisibleText("23_quick_alarm_widget_studio", studioTitle);
+        AtomicReference<Integer> selectedSurfacePosition = new AtomicReference<>(-1);
+        instrumentation.runOnMainSync(() -> selectedSurfacePosition.set(surface.get().getSelectedItemPosition()));
+        assertEquals("Widget Studio did not retain the selected No panel option before Apply",
+                Integer.valueOf(6), selectedSurfacePosition.get());
         View apply = findText(studioActivity, "Apply");
         assertNotNull("Widget Studio must provide an Apply action", apply);
         click(apply);

@@ -447,7 +447,7 @@ public final class WidgetConceptE2ETest {
                 manager.getAppWidgetInfo(widgetId).initialLayout);
         assertTrue("Could not return to the Android home screen after placement",
                 instrumentation.getUiAutomation().performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
-        AccessibilityNodeInfo placedWidget = waitForAccessibilityTexts(15000L, false, "10 MIN");
+        AccessibilityNodeInfo placedWidget = waitForVisibleAccessibilityTexts(15000L, false, "10 MIN");
         try {
             SystemClock.sleep(300L);
             captureFullScreenWithAccessibilityText("24_quick_alarm_widget_placed", placedWidget, "10 MIN");
@@ -1223,14 +1223,39 @@ public final class WidgetConceptE2ETest {
                 + java.util.Arrays.toString(expected) + "; active window was " + details);
     }
 
+    private AccessibilityNodeInfo waitForVisibleAccessibilityTexts(long timeoutMs,
+            boolean includeTargetAppWindow, String... expected) throws Exception {
+        long end = SystemClock.uptimeMillis() + timeoutMs;
+        String lastMatchingWindow = "no accessibility window contained the requested text";
+        while (SystemClock.uptimeMillis() < end) {
+            AccessibilityNodeInfo root = findAccessibilityRootContaining(
+                    includeTargetAppWindow, true, expected);
+            if (root != null) return root;
+            AccessibilityNodeInfo candidate = findAccessibilityRootContaining(
+                    includeTargetAppWindow, false, expected);
+            if (candidate != null) {
+                lastMatchingWindow = describeAccessibilityTree(candidate, new StringBuilder(), 0);
+                candidate.recycle();
+            }
+            Thread.sleep(250L);
+        }
+        throw new AssertionError("Timed out waiting for visible Android UI text "
+                + java.util.Arrays.toString(expected) + "; matching window was " + lastMatchingWindow);
+    }
+
     private AccessibilityNodeInfo findAccessibilityRootContaining(boolean includeTargetAppWindow,
             String... expected) {
+        return findAccessibilityRootContaining(includeTargetAppWindow, false, expected);
+    }
+
+    private AccessibilityNodeInfo findAccessibilityRootContaining(boolean includeTargetAppWindow,
+            boolean requireVisibleBounds, String... expected) {
         UiAutomation ui = instrumentation.getUiAutomation();
         AccessibilityNodeInfo active = ui.getRootInActiveWindow();
         int activeWindowId = active == null ? -1 : active.getWindowId();
         boolean activeIsTarget = isTargetAppWindow(active);
         if (active != null && (includeTargetAppWindow || !activeIsTarget)
-                && containsAccessibilityTexts(active, expected)) return active;
+                && matchesAccessibilityRoot(active, requireVisibleBounds, expected)) return active;
         if (active != null) active.recycle();
         for (AccessibilityWindowInfo window : ui.getWindows()) {
             if (activeWindowId != -1 && window.getId() == activeWindowId) {
@@ -1243,10 +1268,21 @@ public final class WidgetConceptE2ETest {
                 if (root != null) root.recycle();
                 continue;
             }
-            if (containsAccessibilityTexts(root, expected)) return root;
+            if (matchesAccessibilityRoot(root, requireVisibleBounds, expected)) return root;
             if (root != null) root.recycle();
         }
         return null;
+    }
+
+    private boolean matchesAccessibilityRoot(AccessibilityNodeInfo root, boolean requireVisibleBounds,
+            String... expected) {
+        if (!containsAccessibilityTexts(root, expected)) return false;
+        if (!requireVisibleBounds) return true;
+        for (String value : expected) {
+            Rect bounds = accessibilityTextBounds(root, value);
+            if (bounds == null || bounds.isEmpty()) return false;
+        }
+        return true;
     }
 
     private boolean containsAccessibilityTexts(AccessibilityNodeInfo node, String... expected) {

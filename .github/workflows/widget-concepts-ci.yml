@@ -151,9 +151,15 @@ jobs:
         shell: bash
         run: |
           if [ -f /tmp/widget-e2e-build.log ]; then
-            excerpt=$(grep -nE 'error:|symbol:|location:|What went wrong|Execution failed for task' /tmp/widget-e2e-build.log | tail -50 || true)
-            if [ -z "$excerpt" ]; then excerpt=$(tail -35 /tmp/widget-e2e-build.log); fi
-            body=$(printf '%s\n' "$excerpt" | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+            # Preserve the causal Gradle lines as a block. A grep-only summary used to
+            # keep the task headline but omit the manifest-merger detail immediately
+            # below it, leaving a failed instrumentation build impossible to diagnose.
+            context=$(awk '
+              /^\* What went wrong:/ { capture=1; remaining=50 }
+              capture { printf "%d:%s\n", NR, $0; if (--remaining == 0) exit }
+            ' /tmp/widget-e2e-build.log)
+            if [ -z "$context" ]; then context=$(tail -n 80 /tmp/widget-e2e-build.log); fi
+            body=$(printf '%s\n' "$context" | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
             echo "::error title=Widget instrumentation build::$body"
           fi
           exit 1

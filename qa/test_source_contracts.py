@@ -1216,15 +1216,20 @@ class ModuleGraphContracts(unittest.TestCase):
         self.assertIn("public static int cornerStyle(Context c)", kit)
         self.assertIn("UiKit.cornerFactor(UiKit.cornerStyle(context))", renderer)
         self.assertNotIn("cornerScale", renderer)
-        # Repo-wide: the factor table must exist in one file only.
+        # Repo-wide: detect the complete corner-factor mapping, not any unrelated use
+        # of one numeric factor (for example, MyNotes' 1.35 font-scale accessibility
+        # threshold). Match the whole normalized table so the contract guards only the
+        # design decision it is meant to cover.
+        factor_table = "style==1?1.35f:style==2?.58f:style==3?1.8f:1f"
         holders = []
         for path in ROOT.rglob("*.java"):
             if ".git" in path.parts:
                 continue
-            if "1.35f" in java_code_only(path.read_text(encoding="utf-8")):
+            code = "".join(java_code_only(path.read_text(encoding="utf-8")).split())
+            if factor_table in code:
                 holders.append(path.name)
         self.assertEqual(["UiKit.java"], holders,
-                         f"corner factors duplicated in: {holders}")
+                         f"corner-factor mapping duplicated in: {holders}")
 
     def test_colour_blend_is_defined_exactly_once(self):
         """Three character-identical copies of the same colour blend existed.

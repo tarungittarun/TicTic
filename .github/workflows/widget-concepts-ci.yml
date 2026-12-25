@@ -219,7 +219,7 @@ jobs:
           emulator-boot-timeout: 900
           script: bash qa/run_widget_emulator_e2e.sh
       - name: Surface emulator failure diagnostics
-        if: steps.emulator.outcome == 'failure'
+        if: failure() && steps.emulator.outcome == 'failure'
         shell: bash
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -242,6 +242,9 @@ jobs:
             printf '\nGuest boot state and storage:\n'
             timeout 15s adb -s emulator-5554 shell getprop sys.boot_completed 2>&1 || true
             timeout 15s adb -s emulator-5554 shell df -h /data 2>&1 || true
+            printf '\nQEMU shared-library resolution:\n'
+            QEMU="$SDK/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+            if [ -x "$QEMU" ]; then ldd "$QEMU" 2>&1 | grep -E 'not found|libpulse' || true; else echo 'QEMU binary not found'; fi
             printf '\nEmulator version:\n'
             "$SDK/emulator/emulator" -version 2>&1 | head -n 4 || true
           } > "$report"

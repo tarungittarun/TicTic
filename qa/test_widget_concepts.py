@@ -322,7 +322,7 @@ class WidgetConceptContracts(unittest.TestCase):
         self.assertIn("Record emulator runner capacity", workflow)
         self.assertIn("Surface emulator failure diagnostics", workflow)
         self.assertIn("id: emulator", workflow)
-        self.assertIn("if: steps.emulator.outcome == 'failure'", workflow)
+        self.assertIn("if: failure() && steps.emulator.outcome == 'failure'", workflow)
         self.assertIn("df -hT /", workflow)
         self.assertIn("Widget emulator failure diagnostics", workflow)
         self.assertEqual(1, workflow.count("actions/upload-artifact@v4"))

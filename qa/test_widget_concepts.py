@@ -321,6 +321,8 @@ class WidgetConceptContracts(unittest.TestCase):
         self.assertIn('"$SDK/emulator/emulator" -version', workflow)
         self.assertIn("Record emulator runner capacity", workflow)
         self.assertIn("Surface emulator failure diagnostics", workflow)
+        self.assertIn("id: emulator", workflow)
+        self.assertIn("if: steps.emulator.outcome == 'failure'", workflow)
         self.assertIn("df -hT /", workflow)
         self.assertIn("Widget emulator failure diagnostics", workflow)
         self.assertEqual(1, workflow.count("actions/upload-artifact@v4"))
@@ -372,6 +374,13 @@ class WidgetConceptContracts(unittest.TestCase):
         for group in ("01–08", "09–16", "17–24"):
             self.assertIn("Surface emulator screenshots " + group, workflow)
         self.assertIn('grep -q \'OK (\' "$INSTRUMENTATION_LOG"', runner)
+
+    def test_jsr305_android_test_dependency_has_a_central_mirror_fallback(self):
+        settings = (ROOT / "settings.gradle").read_text(encoding="utf-8")
+        self.assertIn("mavenCentralJsr305Fallback", settings)
+        self.assertIn("maven-central.storage-download.googleapis.com/maven2/", settings)
+        self.assertIn("includeGroup('com.google.code.findbugs')", settings)
+        self.assertIn("mavenCentral()", settings)
 
     def test_screenshot_emitter_preserves_names_ordinals_and_payloads_when_partial(self):
         emitter = ROOT / "qa/emit_widget_e2e_screenshots.sh"

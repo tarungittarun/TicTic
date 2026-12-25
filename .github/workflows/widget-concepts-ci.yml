@@ -200,6 +200,7 @@ jobs:
           fi
           exit 1
       - name: Run all widget flows and capture emulator screens
+        id: emulator
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -218,7 +219,7 @@ jobs:
           emulator-boot-timeout: 900
           script: bash qa/run_widget_emulator_e2e.sh
       - name: Surface emulator failure diagnostics
-        if: failure()
+        if: steps.emulator.outcome == 'failure'
         shell: bash
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"

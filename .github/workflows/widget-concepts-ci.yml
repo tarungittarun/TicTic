@@ -190,12 +190,46 @@ jobs:
           # Leave host CPU headroom and provide enough guest RAM for the widget suite.
           ram-size: 4096M
           cores: 2
-          # Bound userdata allocation so the API-34 AVD fits variable hosted-runner disk space.
-          disk-size: 6G
+          # Keep userdata small; instrumentation only needs room for the app and screenshots.
+          disk-size: 4G
           disable-animations: true
           force-avd-creation: true
           emulator-boot-timeout: 900
           script: bash qa/run_widget_emulator_e2e.sh
+      - name: Surface emulator failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          AVD="$HOME/.android/avd/test.avd"
+          report=/tmp/widget-e2e-failure-diagnostics.log
+          {
+            printf 'Runner filesystems:\n'
+            df -hT / "$HOME" "$SDK" 2>&1 || true
+            printf '\nRunner inodes:\n'
+            df -i / "$HOME" "$SDK" 2>&1 || true
+            printf '\nAVD disk configuration:\n'
+            if [ -f "$AVD/config.ini" ]; then grep -E '^(disk.dataPartition.size|hw.ramSize|hw.cpu.ncore)=' "$AVD/config.ini" || true; else echo 'AVD config not created'; fi
+            du -sh "$AVD" 2>&1 || true
+            printf '\nKVM device:\n'
+            ls -l /dev/kvm 2>&1 || true
+            printf '\nEmulator processes:\n'
+            ps -eo pid,rss,etime,args | grep -E '[e]mulator|[q]emu-system' | tail -n 12 || true
+            printf '\nADB devices:\n'
+            timeout 15s adb devices -l 2>&1 || true
+            printf '\nGuest boot state and storage:\n'
+            timeout 15s adb -s emulator-5554 shell getprop sys.boot_completed 2>&1 || true
+            timeout 15s adb -s emulator-5554 shell df -h /data 2>&1 || true
+            printf '\nEmulator version:\n'
+            "$SDK/emulator/emulator" -version 2>&1 | head -n 4 || true
+          } > "$report"
+          {
+            printf '\n#### Emulator failure diagnostics\n\n```text\n'
+            cat "$report"
+            printf '\n```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+          body=$(tail -n 50 "$report" | sed 's/%/%25/g; s/\r//g; s/::/%3A%3A/g' | awk 'BEGIN { ORS = "%0A" } { print }')
+          echo "::error title=Widget emulator failure diagnostics::$body"
       - name: Surface emulator screenshots 01–08
         if: always()
         shell: bash

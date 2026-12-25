@@ -151,12 +151,17 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libpulse0
+          tcmalloc_package=libtcmalloc-minimal4
+          if apt-cache show libtcmalloc-minimal4t64 >/dev/null 2>&1; then
+            tcmalloc_package=libtcmalloc-minimal4t64
+          fi
+          sudo apt-get install --no-install-recommends -y libpulse0 "$tcmalloc_package"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           QEMU="$SDK/emulator/qemu/linux-x86_64/qemu-system-x86_64"
           if [ -x "$SDK/emulator/emulator" ]; then
             if [ -x "$QEMU" ]; then
-              missing=$(ldd "$QEMU" | grep 'not found' || true)
+              emulator_libs="$SDK/emulator/lib64:$SDK/emulator/lib64/qt/lib:$SDK/emulator/lib64/gles_swiftshader:$SDK/emulator/lib64/vulkan"
+              missing=$(LD_LIBRARY_PATH="$emulator_libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$QEMU" | grep 'not found' || true)
               if [ -n "$missing" ]; then
                 printf '%s\n' "$missing"
                 message=$(printf '%s\n' "$missing" | paste -sd ';' -)
@@ -177,8 +182,14 @@ jobs:
             df -hT / "$HOME" "$SDK" 2>&1 || true
             printf '\nInodes:\n'
             df -i / "$HOME" "$SDK" 2>&1 || true
+            printf '\nMemory:\n'
+            free -h 2>&1 || true
+            grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo 2>&1 || true
+            printf '\nCPU and runner identity:\n'
+            printf 'online CPUs: '; getconf _NPROCESSORS_ONLN 2>&1 || true
+            id 2>&1 || true
             printf '\nKVM device:\n'
-            if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then ls -l /dev/kvm; else echo '/dev/kvm unavailable or not readable/writable'; fi
+            if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then ls -l /dev/kvm; else ls -l /dev/kvm 2>&1 || true; echo '/dev/kvm unavailable or not readable/writable'; fi
             printf '\nSDK and Gradle cache sizes:\n'
             du -sh "$SDK" "$HOME/.android" "$HOME/.gradle" 2>&1 || true
             printf '\n```\n'
@@ -231,11 +242,22 @@ jobs:
             df -hT / "$HOME" "$SDK" 2>&1 || true
             printf '\nRunner inodes:\n'
             df -i / "$HOME" "$SDK" 2>&1 || true
-            printf '\nAVD disk configuration:\n'
-            if [ -f "$AVD/config.ini" ]; then grep -E '^(disk.dataPartition.size|hw.ramSize|hw.cpu.ncore)=' "$AVD/config.ini" || true; else echo 'AVD config not created'; fi
+            printf '\nAVD configuration:\n'
+            for config in "$HOME/.android/avd/test.ini" "$AVD/config.ini" "$AVD/hardware-qemu.ini"; do
+              if [ -f "$config" ]; then printf '\n--- %s ---\n' "$config"; sed -n '1,180p' "$config"; fi
+            done
             du -sh "$AVD" 2>&1 || true
-            printf '\nKVM device:\n'
+            printf '\nMemory and runner identity after emulator attempt:\n'
+            free -h 2>&1 || true
+            grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo 2>&1 || true
+            id 2>&1 || true
+            printf '\nKernel OOM records:\n'
+            sudo dmesg -T 2>&1 | grep -Ei 'out of memory|oom-kill|killed process' | tail -n 30 || true
+            printf '\nKVM device access:\n'
             ls -l /dev/kvm 2>&1 || true
+            if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then echo 'runner can read and write /dev/kvm'; else echo 'runner cannot read and write /dev/kvm'; fi
+            printf '\nEmulator and AVD log files:\n'
+            find "$HOME/.android" -maxdepth 5 -type f \( -name '*.log' -o -name 'emu-launch-params.txt' -o -name 'hardware-qemu.ini' \) -print -exec tail -n 60 {} \; 2>&1 | tail -n 180 || true
             printf '\nEmulator processes:\n'
             ps -eo pid,rss,etime,args | grep -E '[e]mulator|[q]emu-system' | tail -n 12 || true
             printf '\nADB devices:\n'
@@ -243,9 +265,14 @@ jobs:
             printf '\nGuest boot state and storage:\n'
             timeout 15s adb -s emulator-5554 shell getprop sys.boot_completed 2>&1 || true
             timeout 15s adb -s emulator-5554 shell df -h /data 2>&1 || true
-            printf '\nQEMU shared-library resolution:\n'
+            printf '\nQEMU shared-library resolution with SDK search paths:\n'
             QEMU="$SDK/emulator/qemu/linux-x86_64/qemu-system-x86_64"
-            if [ -x "$QEMU" ]; then ldd "$QEMU" 2>&1 | grep -E 'not found|libpulse' || true; else echo 'QEMU binary not found'; fi
+            if [ -x "$QEMU" ]; then
+              emulator_libs="$SDK/emulator/lib64:$SDK/emulator/lib64/qt/lib:$SDK/emulator/lib64/gles_swiftshader:$SDK/emulator/lib64/vulkan"
+              LD_LIBRARY_PATH="$emulator_libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$QEMU" 2>&1 | grep -E 'not found|libpulse|libtcmalloc' || true
+            else
+              echo 'QEMU binary not found'
+            fi
             printf '\nEmulator version:\n'
             "$SDK/emulator/emulator" -version 2>&1 | head -n 4 || true
           } > "$report"

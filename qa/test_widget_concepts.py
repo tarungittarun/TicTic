@@ -551,6 +551,8 @@ class WidgetConceptContracts(unittest.TestCase):
         self.assertIn("image.getWidth() <= MIN_SCREENSHOT_WIDTH", test)
         studio = (ROOT / "app/src/main/java/app/tictic/clock/WidgetConfigActivity.java").read_text(encoding="utf-8")
         self.assertIn("private void save(){if(surfaceSpinner!=null)setSurface(surfaceSpinner.getSelectedItemPosition());", studio)
+        self.assertIn("if(a.getSelectedItemPosition()==pos)selection.select(pos);", studio)
+        self.assertNotIn("if(surfaceSpinner!=null&&surfaceSpinner.getSelectedItemPosition()!=surfaceChoice())surfaceSpinner.setSelection(surfaceChoice());", studio)
         self.assertIn("saveEmulatorScreenshot", test)
         self.assertIn("findAccessibilityRootContaining", test)
         self.assertIn("injectTap(node)", test)

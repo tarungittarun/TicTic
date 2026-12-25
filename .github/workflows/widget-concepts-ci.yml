@@ -146,6 +146,27 @@ jobs:
         run: |
           set -o pipefail
           sh gradlew --no-daemon --stacktrace :app:assembleLiteDebug :app:assembleLiteDebugAndroidTest 2>&1 | tee /tmp/widget-e2e-build.log
+      - name: Install Android emulator runtime libraries
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libpulse0
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          QEMU="$SDK/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          if [ -x "$SDK/emulator/emulator" ]; then
+            if [ -x "$QEMU" ]; then
+              missing=$(ldd "$QEMU" | grep 'not found' || true)
+              if [ -n "$missing" ]; then
+                printf '%s\n' "$missing"
+                message=$(printf '%s\n' "$missing" | paste -sd ';' -)
+                echo "::error title=Android emulator runtime libraries::Unresolved QEMU dependencies: $message"
+                exit 1
+              fi
+            fi
+            "$SDK/emulator/emulator" -version
+          else
+            echo "::notice::Emulator binary is not preinstalled; android-emulator-runner will install it."
+          fi
       - name: Record emulator runner capacity
         shell: bash
         run: |
